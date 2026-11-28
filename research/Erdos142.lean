@@ -11,6 +11,11 @@ import Mathlib.NumberTheory.Bertrand
 Theorems use the pinned upstream definition of the extremal function. The main
 transfer is valid for each nonnegative real exponent, and the packing theorem
 describes a special case for the unresolved comparison of lengths four and three.
+
+Checked with Lean 4.33.1 and google-deepmind/formal-conjectures at
+9097e2f90e66d2f6244209cb1c07f7120d17ec53. Build
+FormalConjecturesForMathlib.Combinatorics.AP.Basic and run lake env lean on this file.
+The main results are event_iff_prime, NineTile.card, and bound_by_tiled_sets.
 -/
 
 namespace Erdos142Transfer
@@ -801,5 +806,43 @@ theorem NineTile.card {U : Finset ℕ} (h : NineTile U) : U.card = 9 := by
     ∑ c ∈ C, (T c).card = ∑ _c ∈ C, (3:ℕ) :=
       Finset.sum_congr rfl (fun c hc => (pack.centered c hc).card)
     _ = 9 := by simp [hC.card]
+
+end Erdos142Transfer
+
+namespace Erdos142Transfer
+
+/-- Two base-five digits from {0,1,2}, regarded as residues modulo 25. -/
+def digitTile : Finset ℕ := {0, 1, 2, 5, 6, 7, 10, 11, 12}
+
+lemma tile_forces_zero_residue :
+    ∀ a d : Fin 25, (∀ i : Fin 4, ((a.val + i.val*d.val) % 25) ∈ digitTile) → d.val = 0 := by
+  decide
+
+/-- Replacing every point of a four-term-free set by a translated copy of the tile
+preserves four-term freeness. This identifies a limitation of using the tile alone. -/
+theorem digit_block_free {A : Set ℕ} (hA : A.IsAPOfLengthFree ((4 : ℕ) : ℕ∞)) :
+    {x : ℕ | x/25 ∈ A ∧ x%25 ∈ digitTile}.IsAPOfLengthFree ((4 : ℕ) : ℕ∞) := by
+  rw [apFree_iff (by decide : 1 < 4)] at hA ⊢
+  rintro ⟨a, d, hd, h⟩
+  have low (i : Fin 4) : (a%25 + i.val*(d%25))%25 ∈ digitTile := by
+    have hz := (h i.val i.isLt).2
+    have eqn : (a%25+i.val*(d%25))%25 = (a+i.val*d)%25 :=
+      (Nat.mod_modEq a 25).add ((Nat.mod_modEq d 25).mul_left i.val)
+    rw [eqn]
+    exact hz
+  have he := tile_forces_zero_residue ⟨a%25, Nat.mod_lt _ (by decide)⟩
+    ⟨d%25, Nat.mod_lt _ (by decide)⟩ low
+  change d%25 = 0 at he
+  apply hA
+  refine ⟨a/25, d/25, by omega, ?_⟩
+  intro i hi
+  have hh := (h i hi).1
+  change (a+i*d)/25 ∈ A at hh
+  have hmul : i*d = 25*(i*(d/25)) := by
+    calc
+      i*d = i*(25*(d/25)) := congrArg (fun z => i*z) (by omega)
+      _ = _ := by ac_rfl
+  rw [hmul, Nat.add_mul_div_left _ _ (by decide : 0 < 25)] at hh
+  exact hh
 
 end Erdos142Transfer
